@@ -52,7 +52,7 @@ The model distances are computed on: `WGS84` ellipsoid or `FAI_SPHERE`.
 A named volume of controlled or restricted airspace with a class, lower and upper limits and a lateral boundary.
 
 **Airspace class**:
-The category of an airspace (A–E, CTR, Restricted, Danger, Prohibited, …) that determines its colour on the map.
+The category of an airspace (A-E, CTR, Restricted, Danger, Prohibited, …) that determines its colour on the map.
 
 **OpenAir**:
 The plain-text format airspace files are written in.

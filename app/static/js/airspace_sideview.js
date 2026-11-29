@@ -100,7 +100,7 @@ function addAirspaceSideView(map, overlay) {
                 console.warn('Ground elevation lookup failed:', err);
                 if (!sideViewMode || !sideViewMarker || !sideViewMarker.getLatLng().equals(latlng)) return;
                 renderSideView(latlng, null, hits,
-                    'Ground elevation unavailable — AGL bounds shown relative to sea level.');
+                    'Ground elevation unavailable: AGL bounds shown relative to sea level.');
             });
     }
 

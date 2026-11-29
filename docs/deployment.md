@@ -8,8 +8,8 @@ Merging to `main` deploys: `.github/workflows/fly-deploy.yml` runs `flyctl deplo
 
 ## Secrets
 
-- **`FLASK_SECRET_KEY`** — a Fly.io app secret; signs the session cookie that carries flash messages. See [`.env.example`](../.env.example).
-- **`FLY_API_TOKEN`** — a GitHub Actions repository secret holding a Fly.io deploy token, used by the deploy workflow.
+- **`FLASK_SECRET_KEY`**: a Fly.io app secret; signs the session cookie that carries flash messages. See [`.env.example`](../.env.example).
+- **`FLY_API_TOKEN`**: a GitHub Actions repository secret holding a Fly.io deploy token, used by the deploy workflow.
 
 ## First-time setup
 

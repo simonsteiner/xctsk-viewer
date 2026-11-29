@@ -21,7 +21,7 @@ npx --yes cspell --no-progress --config cspell.json app/routes/api.py  # spell-c
 uv lock  # refresh uv.lock after editing pyproject.toml
 ```
 
-Hooks: Ruff, mypy, rumdl, cspell and the per-file token budget (`check-file-tokens.py` from the `simonsteiner/skills` lefthook remote, 5,000 tokens) run on staged files at pre-commit, pytest at pre-push. CI runs all but the token budget on Python 3.12 and 3.14.
+Hooks: Ruff, mypy, rumdl, cspell, the per-file token budget (`check-file-tokens.py`, 5,000 tokens) and the em/en dash check (`check-dashes.py`, both from the `simonsteiner/skills` lefthook remote) run on staged files at pre-commit, pytest at pre-push. CI runs all but the token budget and dash check on Python 3.12 and 3.14.
 
 ## Conventions
 
@@ -72,8 +72,8 @@ Hooks: Ruff, mypy, rumdl, cspell and the per-file token budget (`check-file-toke
 
 ## Docs
 
-- `README.md` — what the project is and the quickstart.
-- `docs/setup.md` — local setup, unreleased `pyxctsk`, code-quality tools, Docker; read when the environment misbehaves.
-- `docs/deployment.md` — Fly.io release flow, secrets and scaling; read before touching `fly.toml`, the `Dockerfile` or the deploy workflow.
-- `.env.example` — every env var, annotated.
-- `GLOSSARY.md` — domain terms and the words to avoid.
+- `README.md`: what the project is and the quickstart.
+- `docs/setup.md`: local setup, unreleased `pyxctsk`, code-quality tools, Docker; read when the environment misbehaves.
+- `docs/deployment.md`: Fly.io release flow, secrets and scaling; read before touching `fly.toml`, the `Dockerfile` or the deploy workflow.
+- `.env.example`: every env var, annotated.
+- `GLOSSARY.md`: domain terms and the words to avoid.
