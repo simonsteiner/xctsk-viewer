@@ -7,7 +7,7 @@ function formatMeters(m) {
     return Math.round(m) + ' m';
 }
 
-// Human-readable resolved bounds line, e.g. "GND – 2438 m AMSL".
+// Human-readable resolved bounds line, e.g. "GND - 2438 m AMSL".
 // Bounds that cannot be resolved to meters (unlimited or unknown)
 // fall back to their original text.
 function describeBounds(p, ground) {
@@ -117,7 +117,7 @@ function buildSideViewHTML(latlng, ground, features, note) {
         svg += '<circle cx="' + (x + barW / 2) + '" cy="' + badgeY + '" r="9" fill="' + color + '"/>';
         svg += '<text x="' + (x + barW / 2) + '" y="' + (badgeY + 3.5) + '" text-anchor="middle" class="sideview-badge">' + (i + 1) + '</text>';
         svg += '<title>' + escapeHtml(p.name || 'Airspace') + ' (Class ' + escapeHtml(p.class || '?') + ')\n'
-            + escapeHtml(p.lowerBound || '?') + ' – ' + escapeHtml(p.upperBound || '?') + '</title>';
+            + escapeHtml(p.lowerBound || '?') + ' \u2013 ' + escapeHtml(p.upperBound || '?') + '</title>';
         svg += '</g>';
     });
 
