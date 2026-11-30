@@ -2,7 +2,7 @@
 
 Can the app run on [Wasmer Edge](https://docs.wasmer.io/edge) as a second deploy target next to Fly.io? This records the spike of 2026-11-30 (wasmer CLI 7.5.0). Nothing was deployed.
 
-**Short answer: yes, with two upstream changes.** The whole app served every route under `wasmer run` with uvicorn. Two pieces still had to be worked around for the spike: openair-rs-py had to be built for WASIX by hand, and pyproj had to be replaced by a pure-Python stand-in.
+**Short answer: yes, with changes in two upstream packages (pyxctsk and openair-rs-py).** The whole app served every route under `wasmer run` with uvicorn. Three pieces had to be worked around for the spike: openair-rs-py built for WASIX by hand, pyproj replaced by a pure-Python stand-in, and zxing-cpp stubbed.
 
 ## Decision: not now
 
@@ -110,4 +110,4 @@ gunicorn stays the server for Docker and Fly. On Wasmer the entrypoint becomes u
 
 1. pyxctsk: optional pyproj with the pure-Python backend, and the split QR flag (optionally the Brent minimizer). Release and bump the pin here.
 2. openair-rs-py: a CI job that builds and attaches a `wasix_wasm32` cp313 wheel to each release.
-3. Here (checkpoint 2): `wasmer.toml` and `app.yaml`, a script that builds the WASIX `site-packages` (WASIX index, the openair wheel by URL, no pyproj, no zxing-cpp, uvicorn and a2wsgi added), and an a2wsgi entrypoint. Docker, Fly and `uv.lock` stay as they are.
+3. Here: `wasmer.toml` and `app.yaml`, a script that builds the WASIX `site-packages` (WASIX index, the openair wheel by URL, no pyproj, no zxing-cpp, uvicorn and a2wsgi added), and an a2wsgi entrypoint. Docker, Fly and `uv.lock` stay as they are.
