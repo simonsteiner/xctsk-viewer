@@ -75,5 +75,6 @@ Hooks: Ruff, mypy, rumdl, cspell, the per-file token budget (`check-file-tokens.
 - `README.md`: what the project is and the quickstart.
 - `docs/setup.md`: local setup, unreleased `pyxctsk`, code-quality tools, Docker; read when the environment misbehaves.
 - `docs/deployment.md`: Fly.io release flow, secrets and scaling; read before touching `fly.toml`, the `Dockerfile` or the deploy workflow.
+- `docs/wasmer-edge.md`: why the app is not on Wasmer Edge (2026-11 spike), what blocks it and when to revisit; read before trying another host.
 - `.env.example`: every env var, annotated.
 - `GLOSSARY.md`: domain terms and the words to avoid.
