@@ -25,56 +25,57 @@ class AirspaceService:
         if filepath is None:
             filepath = get_default_airspace_path()
 
-        # Only reload if filepath changed or no data cached, and the file exists
-        if (
-            self._cached_airspaces is None or self._current_filename != filepath
-        ) and os.path.exists(filepath):
-            try:
-                if self.verbose:
-                    print(f"Loading airspace data from: {filepath}")
-
-                # Use the openair library to parse the file (returns raw dictionary data)
-                raw_airspaces = parse_file(filepath)
-
-                # Convert raw data to typed Airspace objects
-                self._cached_airspaces = [
-                    convert_raw_airspace(raw_data) for raw_data in raw_airspaces
-                ]
-                self._current_filename = filepath
-
-                # Convert to GeoJSON for web display
-                self._cached_geojson = convert_airspace_to_geojson(
-                    self._cached_airspaces, verbose=self.verbose
-                )
-
-                if self.verbose:
-                    print(
-                        f"Loaded {len(self._cached_airspaces)} airspaces from {os.path.basename(filepath)}"
-                    )
-                    print(
-                        f"Generated {len(self._cached_geojson['features'])} GeoJSON features"
-                    )
-
-                    # Debug: Print first airspace structure
-                    if self._cached_airspaces:
-                        self._print_debug_info()
-
-            except Exception as e:
-                print(f"Error loading airspace data: {e}")
-                import traceback
-
-                traceback.print_exc()
-                self._cached_airspaces = []
-                self._cached_geojson = {"type": "FeatureCollection", "features": []}
-                self._current_filename = None
-
-        elif not os.path.exists(filepath):
+        if not os.path.exists(filepath):
             print(f"File does not exist: {filepath}")
             # If the cached file doesn't exist, reset to default
             if filepath != get_default_airspace_path():
                 return self.load_airspace_data()  # Recursive call with default file
+            return self._cached_airspaces, self._cached_geojson
+
+        # Only reload if filepath changed or no data cached
+        if self._cached_airspaces is None or self._current_filename != filepath:
+            self._load_file(filepath)
 
         return self._cached_airspaces, self._cached_geojson
+
+    def _load_file(self, filepath):
+        """Parse an OpenAir file and cache its airspaces and GeoJSON."""
+        try:
+            if self.verbose:
+                print(f"Loading airspace data from: {filepath}")
+
+            # Use the openair library to parse the file (returns raw dictionary data)
+            raw_airspaces = parse_file(filepath)
+
+            # Convert raw data to typed Airspace objects
+            airspaces = [convert_raw_airspace(raw_data) for raw_data in raw_airspaces]
+            self._cached_airspaces = airspaces
+            self._current_filename = filepath
+
+            # Convert to GeoJSON for web display
+            geojson = convert_airspace_to_geojson(airspaces, verbose=self.verbose)
+            self._cached_geojson = geojson
+
+            if self.verbose:
+                self._print_load_summary(filepath, airspaces, geojson)
+
+        except Exception as e:
+            print(f"Error loading airspace data: {e}")
+            import traceback
+
+            traceback.print_exc()
+            self._cached_airspaces = []
+            self._cached_geojson = {"type": "FeatureCollection", "features": []}
+            self._current_filename = None
+
+    def _print_load_summary(self, filepath, airspaces, geojson):
+        """Print what a file load produced (only called when verbose)."""
+        print(f"Loaded {len(airspaces)} airspaces from {os.path.basename(filepath)}")
+        print(f"Generated {len(geojson['features'])} GeoJSON features")
+
+        # Debug: Print first airspace structure
+        if airspaces:
+            self._print_debug_info()
 
     def load_from_uploaded_file(self, filepath, original_filename):
         """Load airspace data from an uploaded file."""

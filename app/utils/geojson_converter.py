@@ -6,33 +6,44 @@ from typing import cast
 from openair.types import Airspace as RawAirspace
 
 from app.model.openair_types import (
+    Altitude,
+    AltitudeType,
     Arc,
     ArcSegment,
     CircleGeometry,
     Point,
     PolygonGeometry,
+    convert_raw_airspace,
+    parse_altitude,
 )
 from app.utils.airspace_colors import get_airspace_color
-from app.utils.units import nautical_miles_to_meters
+from app.utils.units import feet_to_meters, nautical_miles_to_meters
 
 
 def altitude_to_text(altitude):
     """Convert altitude object to human-readable text."""
-    from app.model.openair_types import Altitude, AltitudeType
-
+    if isinstance(altitude, dict):
+        # Fallback for raw dictionary data - convert to Altitude object first
+        altitude = parse_altitude(altitude)
     if isinstance(altitude, Altitude):
         return altitude.to_text()
-    elif isinstance(altitude, dict):
-        # Fallback for raw dictionary data - convert to Altitude object first
-        alt_type_str = altitude.get("type", "Gnd")
-        try:
-            alt_type = AltitudeType(alt_type_str)
-        except ValueError:
-            alt_type = AltitudeType.OTHER
-        altitude_obj = Altitude(type=alt_type, val=altitude.get("val"))
-        return altitude_obj.to_text()
-    else:
-        return str(altitude)
+    return str(altitude)
+
+
+# Reference and feet multiplier of the altitude types given in feet.
+_FEET_BASED_REFS = {
+    AltitudeType.FEET_AMSL: ("AMSL", 1),
+    AltitudeType.FEET_AGL: ("AGL", 1),
+    AltitudeType.FLIGHT_LEVEL: ("FL", 100),
+}
+
+
+def _as_float(val):
+    """Return val as a float, or None when it is not a number."""
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return None
 
 
 def altitude_to_numeric(altitude):
@@ -48,47 +59,34 @@ def altitude_to_numeric(altitude):
             "meters" is None when no numeric value can be derived
             (unlimited or unparseable altitudes).
     """
-    from app.model.openair_types import Altitude, AltitudeType
-    from app.utils.units import feet_to_meters
-
     if isinstance(altitude, dict):
-        alt_type_str = altitude.get("type", "Gnd")
-        try:
-            alt_type = AltitudeType(alt_type_str)
-        except ValueError:
-            alt_type = AltitudeType.OTHER
-        altitude = Altitude(type=alt_type, val=altitude.get("val"))
+        altitude = parse_altitude(altitude)
 
     if not isinstance(altitude, Altitude):
         return {"meters": None, "ref": "UNKNOWN"}
-
-    def numeric_val():
-        try:
-            return float(altitude.val)  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            return None
-
     if altitude.type == AltitudeType.GND:
         return {"meters": 0.0, "ref": "AGL"}
-    elif altitude.type == AltitudeType.FEET_AMSL:
-        val = numeric_val()
-        if val is None:
-            return {"meters": None, "ref": "AMSL"}
-        return {"meters": round(feet_to_meters(val), 1), "ref": "AMSL"}
-    elif altitude.type == AltitudeType.FEET_AGL:
-        val = numeric_val()
-        if val is None:
-            return {"meters": None, "ref": "AGL"}
-        return {"meters": round(feet_to_meters(val), 1), "ref": "AGL"}
-    elif altitude.type == AltitudeType.FLIGHT_LEVEL:
-        val = numeric_val()
-        if val is None:
-            return {"meters": None, "ref": "FL"}
-        return {"meters": round(feet_to_meters(val * 100), 1), "ref": "FL"}
-    elif altitude.type == AltitudeType.UNLIMITED:
+    if altitude.type == AltitudeType.UNLIMITED:
         return {"meters": None, "ref": "UNLIMITED"}
-    else:
+    if altitude.type not in _FEET_BASED_REFS:
         return {"meters": None, "ref": "UNKNOWN"}
+
+    ref, feet_per_unit = _FEET_BASED_REFS[altitude.type]
+    val = _as_float(altitude.val)
+    if val is None:
+        return {"meters": None, "ref": ref}
+    return {"meters": round(feet_to_meters(val * feet_per_unit), 1), "ref": ref}
+
+
+def _as_airspace(airspace_data, verbose=False):
+    """Return airspace_data as a typed Airspace, converting a raw dict."""
+    if isinstance(airspace_data, dict):
+        if verbose:
+            print(f"  Converting raw dict data with keys: {list(airspace_data.keys())}")
+        return convert_raw_airspace(cast(RawAirspace, airspace_data))
+    if verbose:
+        print(f"  Using existing airspace object of type: {type(airspace_data)}")
+    return airspace_data
 
 
 def convert_airspace_to_geojson(airspaces, verbose=False):
@@ -97,43 +95,23 @@ def convert_airspace_to_geojson(airspaces, verbose=False):
     skipped_reasons: dict[str, int] = {}
 
     for i, airspace_data in enumerate(airspaces):
+        if verbose:
+            print(f"Processing airspace {i + 1}/{len(airspaces)}")
         try:
-            # Debug: Print processing info
-            if verbose:
-                print(f"Processing airspace {i + 1}/{len(airspaces)}")
-
-            # Convert raw data to typed Airspace object if needed
-            if isinstance(airspace_data, dict):
-                if verbose:
-                    print(
-                        f"  Converting raw dict data with keys: {list(airspace_data.keys())}"
-                    )
-                from app.model.openair_types import convert_raw_airspace
-
-                airspace = convert_raw_airspace(cast(RawAirspace, airspace_data))
-            else:
-                if verbose:
-                    print(
-                        f"  Using existing airspace object of type: {type(airspace_data)}"
-                    )
-                airspace = airspace_data
-
-            # Create feature from airspace
+            airspace = _as_airspace(airspace_data, verbose)
             feature = _create_geojson_feature(airspace, verbose)
-
-            if feature["geometry"] is not None:
-                if verbose:
-                    print(
-                        f"  ✓ Added feature '{airspace.name}' with {feature['geometry']['type']} geometry"
-                    )
-                features.append(feature)
-            else:
-                if verbose:
-                    print(f"  ✗ Skipped feature '{airspace.name}' - no valid geometry")
-
         except Exception as e:
             _handle_conversion_error(airspace_data, e)
             continue
+
+        if feature["geometry"] is not None:
+            if verbose:
+                print(
+                    f"  ✓ Added feature '{airspace.name}' with {feature['geometry']['type']} geometry"
+                )
+            features.append(feature)
+        elif verbose:
+            print(f"  ✗ Skipped feature '{airspace.name}' - no valid geometry")
 
     # Print summary
     _print_conversion_summary(skipped_reasons, features, verbose)
@@ -188,23 +166,32 @@ def _create_geojson_feature(airspace, verbose=False):
     return feature
 
 
+def _polygon_coordinates(geom, verbose=False):
+    """Return a polygon's points as GeoJSON [lon, lat] pairs, skipping arcs."""
+    coordinates = []
+    for segment in geom.segments:
+        if isinstance(segment, Point):
+            coordinates.append([segment.lng, segment.lat])  # GeoJSON uses [lon, lat]
+        elif verbose:
+            _report_skipped_segment(segment)
+    return coordinates
+
+
+def _report_skipped_segment(segment):
+    """Print why a polygon segment was left out (only called when verbose)."""
+    if isinstance(segment, (Arc, ArcSegment)):
+        # Arc/ArcSegment rendering is not implemented yet; skip them
+        print(f"    Skipping {type(segment).__name__} segment (not implemented)")
+    else:
+        print(f"    Unknown segment type: {type(segment).__name__}")
+
+
 def _process_polygon_geometry(geom, feature, verbose=False):
     """Process polygon geometry and return GeoJSON geometry."""
     if verbose:
         print(f"  Processing polygon with {len(geom.segments)} segments")
 
-    coordinates = []
-    for segment in geom.segments:
-        if isinstance(segment, Point):
-            coordinates.append([segment.lng, segment.lat])  # GeoJSON uses [lon, lat]
-        elif isinstance(segment, (Arc, ArcSegment)):
-            # Arc/ArcSegment rendering is not implemented yet; skip them
-            if verbose:
-                print(
-                    f"    Skipping {type(segment).__name__} segment (not implemented)"
-                )
-        elif verbose:
-            print(f"    Unknown segment type: {type(segment).__name__}")
+    coordinates = _polygon_coordinates(geom, verbose)
 
     if verbose:
         print(f"  Extracted {len(coordinates)} coordinate points")
@@ -215,7 +202,7 @@ def _process_polygon_geometry(geom, feature, verbose=False):
             coordinates.append(coordinates[0])
         return {"type": "Polygon", "coordinates": [coordinates]}
 
-    elif len(coordinates) == 2:
+    if len(coordinates) == 2:
         # Handle line obstacles (e.g., cables, power lines) as LineString
         if verbose:
             print("  ⚠ Converting 2-point polygon to LineString")
@@ -227,10 +214,9 @@ def _process_polygon_geometry(geom, feature, verbose=False):
 
         return {"type": "LineString", "coordinates": coordinates}
 
-    else:
-        if verbose:
-            print(f"  ✗ Polygon has insufficient points ({len(coordinates)} < 2)")
-        return None
+    if verbose:
+        print(f"  ✗ Polygon has insufficient points ({len(coordinates)} < 2)")
+    return None
 
 
 def _centerpoint_lat_lng(centerpoint):

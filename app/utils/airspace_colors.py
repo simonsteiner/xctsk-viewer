@@ -33,17 +33,15 @@ def generate_css_classes() -> str:
     css_lines = []
     for airspace_class, color in AIRSPACE_COLORS.items():
         css_class_name = f"class-{airspace_class}"
-        css_lines.append(f".{css_class_name} {{")
-        css_lines.append(f"    background-color: {color};")
+        css_lines.extend([f".{css_class_name} {{", f"    background-color: {color};"])
         if color == "#ffc107":  # Amber needs black text for readability
             css_lines.append("    color: black;")
-        css_lines.append("}")
-        css_lines.append("")
+        css_lines.extend(["}", ""])
 
     # Add default class
-    css_lines.append(".class-default {")
-    css_lines.append(f"    background-color: {DEFAULT_COLOR};")
-    css_lines.append("}")
+    css_lines.extend(
+        [".class-default {", f"    background-color: {DEFAULT_COLOR};", "}"]
+    )
 
     return "\n".join(css_lines)
 
@@ -53,9 +51,7 @@ def generate_javascript_colors() -> str:
     js_lines = ["const AIRSPACE_COLORS = {"]
     for airspace_class, color in AIRSPACE_COLORS.items():
         js_lines.append(f"    '{airspace_class}': '{color}',")
-    js_lines.append("};")
-    js_lines.append("")
-    js_lines.append(f"const DEFAULT_AIRSPACE_COLOR = '{DEFAULT_COLOR}';")
+    js_lines.extend(["};", "", f"const DEFAULT_AIRSPACE_COLOR = '{DEFAULT_COLOR}';"])
     return "\n".join(js_lines)
 
 
@@ -87,15 +83,3 @@ def get_legend_data() -> list:
         {"class": airspace_class, "color": color, "name": f"Class {airspace_class}"}
         for airspace_class, color in AIRSPACE_COLORS.items()
     ]
-
-
-# if __name__ == "__main__":
-#     # Print generated CSS for verification
-#     print("Generated CSS:")
-#     print(generate_css_classes())
-#     print("\nGenerated JavaScript:")
-#     print(generate_javascript_colors())
-#     print("\nGenerated CSS Variables:")
-#     print(generate_css_variables())
-#     print("\nGenerated Complete CSS:")
-#     print(generate_complete_css())

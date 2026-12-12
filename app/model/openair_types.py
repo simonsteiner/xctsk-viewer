@@ -85,7 +85,7 @@ class Altitude:
     """
 
     type: AltitudeType
-    val: Union[int, float, str, None] = None
+    val: int | float | str | None = None
 
     def to_text(self) -> str:
         """Convert the altitude to a human-readable string.
@@ -93,44 +93,31 @@ class Altitude:
         Returns:
             str: The altitude as a formatted string, e.g., '1200 m AMSL', 'FL 75', 'GND', etc.
         """
-        from app.utils.units import feet_to_meters
-
         if self.type == AltitudeType.GND:
             return "GND"
-        elif self.type == AltitudeType.FEET_AMSL:
-            val = self.val
-            if val is None or val == "":
-                meters = 0
-            else:
-                try:
-                    if isinstance(val, (int, float)):
-                        meters = int(feet_to_meters(val))
-                    else:
-                        meters = int(feet_to_meters(float(val)))
-                except (TypeError, ValueError):
-                    meters = 0
-            return f"{meters} m AMSL"
-        elif self.type == AltitudeType.FEET_AGL:
-            val = self.val
-            if val is None or val == "":
-                meters = 0
-            else:
-                try:
-                    if isinstance(val, (int, float)):
-                        meters = int(feet_to_meters(val))
-                    else:
-                        meters = int(feet_to_meters(float(val)))
-                except (TypeError, ValueError):
-                    meters = 0
-            return f"{meters} m AGL"
-        elif self.type == AltitudeType.FLIGHT_LEVEL:
+        if self.type == AltitudeType.FEET_AMSL:
+            return f"{_feet_as_meters(self.val)} m AMSL"
+        if self.type == AltitudeType.FEET_AGL:
+            return f"{_feet_as_meters(self.val)} m AGL"
+        if self.type == AltitudeType.FLIGHT_LEVEL:
             return f"FL {self.val}"
-        elif self.type == AltitudeType.UNLIMITED:
+        if self.type == AltitudeType.UNLIMITED:
             return "Unlimited"
-        elif self.type == AltitudeType.OTHER:
+        if self.type == AltitudeType.OTHER:
             return f"?({self.val})"
-        else:
-            return str(self.val) if self.val else "Unknown"
+        return str(self.val) if self.val else "Unknown"
+
+
+def _feet_as_meters(val: int | float | str | None) -> int:
+    """Convert a feet value to whole meters; 0 when it is missing or not a number."""
+    from app.utils.units import feet_to_meters
+
+    if val is None or val == "":
+        return 0
+    try:
+        return int(feet_to_meters(float(val)))
+    except (TypeError, ValueError):
+        return 0
 
 
 @dataclass
@@ -223,7 +210,7 @@ class CircleGeometry:
     """
 
     type: str = "Circle"
-    centerpoint: Optional[Union[List[float], Dict[str, float]]] = None
+    centerpoint: List[float] | Dict[str, float] | None = None
     radius: float = 0.0  # in nautical miles
 
     def __post_init__(self):
@@ -273,6 +260,68 @@ class Airspace:
         return display_class(self.class_, self.type_)
 
 
+def parse_altitude(alt_data) -> Altitude:
+    """Parses altitude data from a dictionary.
+
+    Args:
+        alt_data (Any): The altitude data, typically a dict with 'type' and 'val'.
+
+    Returns:
+        Altitude: The constructed Altitude object.
+    """
+    if not isinstance(alt_data, dict):
+        return Altitude(AltitudeType.GND)
+    try:
+        alt_type = AltitudeType(alt_data.get("type", "Gnd"))
+    except ValueError:
+        alt_type = AltitudeType.OTHER
+    return Altitude(type=alt_type, val=alt_data.get("val"))
+
+
+def _parse_segments(segments_data) -> List[PolygonSegment]:
+    """Parses a polygon's segments, keeping only its points.
+
+    Args:
+        segments_data (Any): The segment dicts, typically with 'type', 'lat', 'lng'.
+
+    Returns:
+        List[PolygonSegment]: The parsed points.
+    """
+    # Arc and ArcSegment segments are not parsed (yet).
+    return [
+        Point(
+            type="Point",
+            lat=seg_data.get("lat", 0.0),
+            lng=seg_data.get("lng", 0.0),
+        )
+        for seg_data in segments_data
+        if isinstance(seg_data, dict) and seg_data.get("type", "Point") == "Point"
+    ]
+
+
+def _parse_geometry(geom_data) -> AirspaceGeometry:
+    """Parses geometry data from a dictionary.
+
+    Args:
+        geom_data (Any): The geometry data, typically a dict with 'type' and segment info.
+
+    Returns:
+        AirspaceGeometry: The constructed geometry object (PolygonGeometry or CircleGeometry).
+    """
+    if not isinstance(geom_data, dict):
+        return PolygonGeometry()
+
+    geom_type = geom_data.get("type", "Polygon")
+    if geom_type == "Circle":
+        return CircleGeometry(
+            type=geom_type,
+            centerpoint=geom_data.get("centerpoint", [0.0, 0.0]),
+            radius=geom_data.get("radius", 0.0),
+        )
+    segments = _parse_segments(geom_data.get("segments", []))
+    return PolygonGeometry(type=geom_type, segments=segments or None)
+
+
 def convert_raw_airspace(raw_data: RawAirspace) -> Airspace:
     """Converts a raw dictionary to an Airspace object.
 
@@ -282,69 +331,11 @@ def convert_raw_airspace(raw_data: RawAirspace) -> Airspace:
     Returns:
         Airspace: The constructed Airspace object.
     """
-
-    def parse_altitude(alt_data) -> Altitude:
-        """Parses altitude data from a dictionary.
-
-        Args:
-            alt_data (Any): The altitude data, typically a dict with 'type' and 'val'.
-
-        Returns:
-            Altitude: The constructed Altitude object.
-        """
-        if isinstance(alt_data, dict):
-            alt_type_str = alt_data.get("type", "Gnd")
-            try:
-                alt_type = AltitudeType(alt_type_str)
-            except ValueError:
-                alt_type = AltitudeType.OTHER
-            return Altitude(type=alt_type, val=alt_data.get("val"))
-        return Altitude(AltitudeType.GND)
-
-    def parse_geometry(geom_data) -> AirspaceGeometry:
-        """Parses geometry data from a dictionary.
-
-        Args:
-            geom_data (Any): The geometry data, typically a dict with 'type' and segment info.
-
-        Returns:
-            AirspaceGeometry: The constructed geometry object (PolygonGeometry or CircleGeometry).
-        """
-        if not isinstance(geom_data, dict):
-            return PolygonGeometry()
-
-        geom_type = geom_data.get("type", "Polygon")
-
-        if geom_type == "Circle":
-            return CircleGeometry(
-                type=geom_type,
-                centerpoint=geom_data.get("centerpoint", [0.0, 0.0]),
-                radius=geom_data.get("radius", 0.0),
-            )
-        else:  # Polygon
-            segments: List[PolygonSegment] = []
-            for seg_data in geom_data.get("segments", []):
-                if isinstance(seg_data, dict):
-                    seg_type = seg_data.get("type", "Point")
-                    if seg_type == "Point":
-                        segments.append(
-                            Point(
-                                type=seg_type,
-                                lat=seg_data.get("lat", 0.0),
-                                lng=seg_data.get("lng", 0.0),
-                            )
-                        )
-                    # Add Arc and ArcSegment parsing as needed
-
-            return PolygonGeometry(
-                type=geom_type, segments=segments if segments else None
-            )
-
     return Airspace(
         name=raw_data.get("name"),
         class_=raw_data.get("class", ""),
         lower_bound=parse_altitude(raw_data.get("lowerBound", {})),
         upper_bound=parse_altitude(raw_data.get("upperBound", {})),
-        geom=parse_geometry(raw_data.get("geom", {})),
+        geom=_parse_geometry(raw_data.get("geom", {})),
         type_=raw_data.get("type"),
     )
