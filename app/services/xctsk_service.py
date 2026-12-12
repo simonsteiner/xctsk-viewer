@@ -4,37 +4,21 @@ import base64
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
-import requests
 from pyxctsk import (
     DistanceReport,
     generate_task_geojson,
     parse_task,
 )
 from pyxctsk.distance import RouteRow
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from pyxctsk.xcontest import TaskNotFoundError, XContestClient, XContestError
 
 
 class XCTSKService:
     """Service for downloading and processing XCTSK files."""
 
-    BASE_URL = "https://tools.xcontest.org"
-
     def __init__(self, timeout: int = 30, retry_count: int = 3):
-        """Initialize the service with HTTP session configuration."""
-        self.timeout = timeout
-        self.session = requests.Session()
-
-        # Configure retry strategy
-        retry_strategy = Retry(
-            total=retry_count,
-            status_forcelist=[429, 500, 502, 503, 504],
-            allowed_methods=["HEAD", "GET", "POST"],
-            backoff_factor=1,
-        )
-        adapter = HTTPAdapter(max_retries=retry_strategy)
-        self.session.mount("http://", adapter)
-        self.session.mount("https://", adapter)
+        """Initialize the service with a client for XContest's task service."""
+        self.client = XContestClient(timeout=timeout, retries=retry_count)
 
     def download_task_data(
         self, task_code: str, version: int = 1
@@ -48,44 +32,37 @@ class XCTSKService:
         Returns:
             Tuple of (success, message, task_data_string, status_code)
         """
-        endpoint = (
-            f"/api/xctsk/load/{task_code}"
-            if version == 1
-            else f"/api/xctsk/loadV2/{task_code}"
-        )
-
         try:
-            response = self.session.get(
-                f"{self.BASE_URL}{endpoint}", timeout=self.timeout
+            downloaded = self.client.download_task(task_code, qr_format=version != 1)
+        except TaskNotFoundError:
+            return (
+                False,
+                f"Task '<strong>{task_code}</strong>' not found. Please check the task code spelling and try again.",
+                None,
+                404,
+            )
+        except XContestError as e:
+            if e.status_code is None:
+                return (
+                    False,
+                    f"Network error downloading task {task_code}: {e}",
+                    None,
+                    None,
+                )
+            return (
+                False,
+                f"Download failed with status {e.status_code}: {e.body}",
+                None,
+                e.status_code,
             )
 
-            if response.status_code == 200:
-                # Return the raw text content, not parsed JSON
-                # because parse_task expects a JSON string
-                task_data_text = response.text
-                return (
-                    True,
-                    f"Successfully downloaded task {task_code}",
-                    task_data_text,
-                    200,
-                )
-            elif response.status_code == 404:
-                return (
-                    False,
-                    f"Task '<strong>{task_code}</strong>' not found. Please check the task code spelling and try again.",
-                    None,
-                    404,
-                )
-            else:
-                return (
-                    False,
-                    f"Download failed with status {response.status_code}: {response.text}",
-                    None,
-                    response.status_code,
-                )
-
-        except requests.RequestException as e:
-            return False, f"Network error downloading task {task_code}: {e}", None, None
+        # The raw text, not parsed JSON: parse_task expects a JSON string.
+        return (
+            True,
+            f"Successfully downloaded task {task_code}",
+            downloaded.payload,
+            200,
+        )
 
     def process_task_data(self, task_data: str) -> Tuple[bool, str, Optional[Dict]]:
         """Process XCTSK task data using pyxctsk functions.

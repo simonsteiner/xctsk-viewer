@@ -1038,6 +1038,9 @@ qr = [
     { name = "qrcode", extra = ["pil"] },
     { name = "zxing-cpp" },
 ]
+xcontest = [
+    { name = "requests" },
+]
 
 [[package]]
 name = "qrcode"
@@ -1261,7 +1264,7 @@ dependencies = [
     { name = "gunicorn" },
     { name = "openair-rs-py" },
     { name = "pillow" },
-    { name = "pyxctsk", extra = ["qr"] },
+    { name = "pyxctsk", extra = ["qr", "xcontest"] },
     { name = "qrcode", extra = ["pil"] },
     { name = "requests" },
     { name = "umami-analytics" },
@@ -1282,7 +1285,7 @@ requires-dist = [
     { name = "gunicorn", specifier = ">=26.2.0" },
     { name = "openair-rs-py", specifier = ">=0.2.1" },
     { name = "pillow", specifier = ">=12.3.0" },
-    { name = "pyxctsk", extras = ["qr"], specifier = ">=0.8.0" },
+    { name = "pyxctsk", extras = ["qr", "xcontest"], specifier = ">=0.8.0" },
     { name = "qrcode", extras = ["pil"], specifier = ">=8.2" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "umami-analytics", specifier = ">=1.0.0" },

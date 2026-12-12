@@ -27,7 +27,7 @@ The app reads one environment variable, `FLASK_SECRET_KEY`; see [`.env.example`]
 The `pyxctsk` dependency is installed from [PyPI](https://pypi.org/project/pyxctsk/). To develop against the unreleased version from GitHub, install it on top of the synced environment:
 
 ```bash
-uv pip install --reinstall "pyxctsk[qr] @ git+https://github.com/simonsteiner/pyxctsk"
+uv pip install --reinstall "pyxctsk[qr,xcontest] @ git+https://github.com/simonsteiner/pyxctsk"
 ```
 
 Re-running `uv sync` restores the pinned PyPI release.
