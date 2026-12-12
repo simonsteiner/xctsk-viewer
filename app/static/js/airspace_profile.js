@@ -22,10 +22,10 @@ function describeBounds(p, ground) {
 function niceTickStep(range) {
     var targets = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
     var raw = range / 6;
-    for (var i = 0; i < targets.length; i++) {
-        if (targets[i] >= raw) return targets[i];
+    for (var target of targets) {
+        if (target >= raw) return target;
     }
-    return targets[targets.length - 1];
+    return targets.at(-1);
 }
 
 // Panel markup for the airspaces (features) at latlng. ground is the
@@ -97,9 +97,14 @@ function buildSideViewHTML(latlng, ground, features, note) {
         // marker; unknown/unparseable uppers get a short dashed band with "?"
         var unlimited = p.upperRef === 'UNLIMITED';
         var unknownUpper = !unlimited && upperRaw === null;
-        var upper = unlimited ? maxAlt
-            : unknownUpper ? Math.min(lower + 0.08 * maxAlt, maxAlt)
-                : Math.min(upperRaw, maxAlt);
+        var upper;
+        if (unlimited) {
+            upper = maxAlt;
+        } else if (unknownUpper) {
+            upper = Math.min(lower + 0.08 * maxAlt, maxAlt);
+        } else {
+            upper = Math.min(upperRaw, maxAlt);
+        }
 
         var x = m.left + slot * i + (slot - barW) / 2;
         var yTop = y(upper);

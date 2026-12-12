@@ -11,8 +11,8 @@ function addAirspaceOverlay(map) {
 
     // Style airspace features from the colour supplied in their properties
     function airspaceStyle(feature) {
-        var color = (feature.properties && feature.properties.color) || '#999999';
-        var isLine = feature.geometry && feature.geometry.type === 'LineString';
+        var color = feature.properties?.color || '#999999';
+        var isLine = feature.geometry?.type === 'LineString';
         return {
             color: color,
             weight: isLine ? 3 : defaultWeight,
@@ -146,7 +146,7 @@ function addAirspaceOverlay(map) {
 
     // Handle a custom airspace file upload
     function onFileChosen() {
-        var file = fileInput.files && fileInput.files[0];
+        var file = fileInput.files?.[0];
         if (!file) return;
         var fd = new FormData();
         fd.append('file', file);
@@ -217,8 +217,8 @@ function addAirspaceOverlay(map) {
 
     // Zoom to an airspace feature from popup/side-view list markup
     window.zoomToAirspaceFeature = function (idx) {
-        var feature = airspaceData && airspaceData.features[idx];
-        if (feature && feature._layer) {
+        var feature = airspaceData?.features[idx];
+        if (feature?._layer) {
             map.closePopup();
             map.fitBounds(feature._layer.getBounds());
         }

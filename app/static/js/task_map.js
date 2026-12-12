@@ -1,5 +1,50 @@
 // Task map: draws the task GeoJSON (turnpoint cylinders, routes) on a
 // Leaflet map and adds the airspace overlay. The page passes the GeoJSON in.
+
+// Extend bounds by a GeoJSON geometry's coordinates ([lng, lat] pairs).
+function extendBounds(bounds, geometry) {
+    if (!geometry?.coordinates) return;
+    if (geometry.type === 'Polygon') {
+        geometry.coordinates[0].forEach(function (coord) {
+            bounds.extend([coord[1], coord[0]]);
+        });
+    } else if (geometry.type === 'LineString') {
+        geometry.coordinates.forEach(function (coord) {
+            bounds.extend([coord[1], coord[0]]);
+        });
+    } else if (geometry.type === 'Point') {
+        bounds.extend([geometry.coordinates[1], geometry.coordinates[0]]);
+    }
+}
+
+// Style function for features - use colors from GeoJSON properties
+function featureStyle(feature) {
+    if (!feature.properties) return {};
+
+    var props = feature.properties;
+
+    // If colors are defined in properties, use them directly
+    if (props.color) {
+        return {
+            color: props.color,
+            weight: props.weight || 2,
+            opacity: props.opacity || 0.7,
+            fillColor: props.fillColor || props.color,
+            fillOpacity: props.fillOpacity || 0.1
+        };
+    }
+}
+
+// Function to handle point features (create circles for cylinder turnpoints)
+function pointToLayer(feature, latlng) {
+    if (feature.properties?.type === 'cylinder' && feature.properties.radius) {
+        return L.circle(latlng, {
+            radius: feature.properties.radius
+        });
+    }
+    return L.marker(latlng);
+}
+
 function initMap(geojson) {
     // Initialize the map
     var map = L.map('map').setView([46.0, 8.0], 10);
@@ -13,7 +58,7 @@ function initMap(geojson) {
 
     // Debug: Log GeoJSON data to console
     console.log('GeoJSON data:', geojson);
-    if (geojson && geojson.features) {
+    if (geojson?.features) {
         console.log('Number of features:', geojson.features.length);
         geojson.features.forEach(function (feature, index) {
             console.log('Feature ' + index + ':', feature.properties.type, feature.properties.name || 'unnamed', feature.geometry.type);
@@ -21,38 +66,10 @@ function initMap(geojson) {
     }
 
     // Calculate bounds from GeoJSON features
-    if (geojson && geojson.features) {
+    if (geojson?.features) {
         geojson.features.forEach(function (feature) {
-            if (feature.geometry && feature.geometry.type === 'Polygon' && feature.geometry.coordinates) {
-                feature.geometry.coordinates[0].forEach(function (coord) {
-                    bounds.extend([coord[1], coord[0]]);
-                });
-            } else if (feature.geometry && feature.geometry.type === 'LineString' && feature.geometry.coordinates) {
-                feature.geometry.coordinates.forEach(function (coord) {
-                    bounds.extend([coord[1], coord[0]]);
-                });
-            } else if (feature.geometry && feature.geometry.type === 'Point' && feature.geometry.coordinates) {
-                bounds.extend([feature.geometry.coordinates[1], feature.geometry.coordinates[0]]);
-            }
+            extendBounds(bounds, feature.geometry);
         });
-    }
-
-    // Style function for features - use colors from GeoJSON properties
-    function featureStyle(feature) {
-        if (!feature.properties) return {};
-
-        var props = feature.properties;
-
-        // If colors are defined in properties, use them directly
-        if (props.color) {
-            return {
-                color: props.color,
-                weight: props.weight || 2,
-                opacity: props.opacity || 0.7,
-                fillColor: props.fillColor || props.color,
-                fillOpacity: props.fillOpacity || 0.1
-            };
-        }
     }
 
     // Simplified feature interaction without hover effects
@@ -112,16 +129,6 @@ function initMap(geojson) {
         if (name || description || type) {
             layer.bindPopup(popupContent);
         }
-    }
-
-    // Function to handle point features (create circles for cylinder turnpoints)
-    function pointToLayer(feature, latlng) {
-        if (feature.properties && feature.properties.type === 'cylinder' && feature.properties.radius) {
-            return L.circle(latlng, {
-                radius: feature.properties.radius
-            });
-        }
-        return L.marker(latlng);
     }
 
     // Add GeoJSON data to map

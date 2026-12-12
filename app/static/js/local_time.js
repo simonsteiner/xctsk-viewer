@@ -3,8 +3,8 @@ function formatLocalTime(utcText) {
     // utcText is like "09:30 (UTC)"
     var match = utcText.match(/(\d{2}):(\d{2})/);
     if (!match) return '';
-    var hour = parseInt(match[1], 10);
-    var minute = parseInt(match[2], 10);
+    var hour = Number.parseInt(match[1], 10);
+    var minute = Number.parseInt(match[2], 10);
     // Create a Date object for today in UTC
     var now = new Date();
     var utcDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute, 0));
@@ -15,12 +15,11 @@ function formatLocalTime(utcText) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+        bootstrap.Tooltip.getOrCreateInstance(el);
     });
     document.querySelectorAll('.utc-time').forEach(function(el) {
-        var utcText = el.getAttribute('data-utc');
+        var utcText = el.dataset.utc;
         var local = formatLocalTime(utcText);
         if (local) {
             var span = document.createElement('span');
