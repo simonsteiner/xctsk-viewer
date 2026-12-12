@@ -87,3 +87,4 @@ wasinix
 wasix
 wasixcc
 wasmer
+NOSONAR

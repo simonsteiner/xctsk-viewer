@@ -25,27 +25,35 @@ jobs:
         # The requires-python floor, and what the Docker image runs.
         python-version: ['3.12', '3.14']
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           python-version: ${{ matrix.python-version }}
 
       - run: uv lock --check
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy --explicit-package-bases --config-file mypy.ini app tests
-      - run: uv run rumdl check .
+      # Not --no-build: pyxctsk needs simplekml, which ships only an sdist.
+      # --locked still pins every package, that sdist included, to its hash.
+      - run: uv sync --locked # NOSONAR
+      # Run the tools from the synced venv: `uv run` would sync again.
+      - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy --explicit-package-bases --config-file mypy.ini app tests
+      - run: rumdl check .
       - name: cspell
         run: >-
           git ls-files -z '*.py' '*.md' '*.txt' '*.toml' '*.yml' '*.yaml' '*.json' '*.cfg' '*.ini'
           | xargs -0 npx --yes cspell --no-progress --no-must-find-files --config cspell.json
-      - run: uv run pytest
+      - run: pytest
 
   docker:
     name: Docker image
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build .
