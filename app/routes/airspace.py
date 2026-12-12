@@ -50,7 +50,7 @@ def get_airspaces() -> Response:
         _, geojson = service.get_cached_data()
         return jsonify(geojson)
     except Exception as e:
-        logger.error(f"Error loading airspace data: {e}")
+        logger.exception(f"Error loading airspace data: {e}")
         return _error(str(e), trace=True)
 
 
@@ -68,7 +68,7 @@ def get_airspace_stats() -> Response:
         stats["filename"] = service.get_current_filename()
         return jsonify(stats)
     except Exception as e:
-        logger.error(f"Error computing airspace stats: {e}")
+        logger.exception(f"Error computing airspace stats: {e}")
         return _error(str(e), trace=True)
 
 
@@ -116,7 +116,7 @@ def upload_airspaces() -> Response:
             }
         )
     except Exception as e:
-        logger.error(f"Error uploading airspace file: {e}")
+        logger.exception(f"Error uploading airspace file: {e}")
         return _error(str(e), trace=True)
     finally:
         cleanup_temp_file(filepath)
@@ -141,7 +141,7 @@ def reset_airspaces() -> Response:
             }
         )
     except Exception as e:
-        logger.error(f"Error resetting airspace data: {e}")
+        logger.exception(f"Error resetting airspace data: {e}")
         return _error(str(e), trace=True)
 
 
@@ -159,7 +159,7 @@ def load_comp_ch() -> Response:
     try:
         raw_airspaces, label = fetch_comp_ch()
     except requests.RequestException as e:
-        logger.error(f"Error fetching COMP CH airspace: {e}")
+        logger.exception(f"Error fetching COMP CH airspace: {e}")
         return _error(f"Could not reach xcontest: {e}", status=502)
     except ValueError as e:
         return _error(str(e), status=502)
@@ -178,5 +178,5 @@ def load_comp_ch() -> Response:
             }
         )
     except Exception as e:
-        logger.error(f"Error loading COMP CH airspace: {e}")
+        logger.exception(f"Error loading COMP CH airspace: {e}")
         return _error(str(e), trace=True)

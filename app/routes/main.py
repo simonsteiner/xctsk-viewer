@@ -24,19 +24,19 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-@bp.route("/")
+@bp.route("/", methods=["GET"])
 def index():
     """Handle the root route and render the main task viewer page."""
     return show_task_view()
 
 
-@bp.route("/about")
+@bp.route("/about", methods=["GET"])
 def about():
     """Render the about page."""
     return render_template("about.html")
 
 
-@bp.route("/xctsk/view")
+@bp.route("/xctsk/view", methods=["GET"])
 def show_task_view():
     """Handle task code form submission or show empty form."""
     task_code = request.args.get("taskCode", "").strip()
@@ -49,7 +49,7 @@ def show_task_view():
     return load_task(task_code)
 
 
-@bp.route("/xctsk/view/<task_code>")
+@bp.route("/xctsk/view/<task_code>", methods=["GET"])
 def load_task(task_code):
     """Load and display an XCTSK task by task code."""
     if not task_code or not task_code.strip():
@@ -58,7 +58,7 @@ def load_task(task_code):
         )
 
     # Process the task using utility function
-    success, response = process_xctsk_task(task_code)
+    _, response = process_xctsk_task(task_code)
     return response
 
 
@@ -84,9 +84,9 @@ def upload_task():
         file_content = file.read().decode("utf-8")
 
         # Process the uploaded file using utility function
-        success, response = process_uploaded_xctsk_file(file_content, file.filename)
+        _, response = process_uploaded_xctsk_file(file_content, file.filename)
         return response
 
     except Exception as e:
-        logger.error(f"Error reading uploaded file: {str(e)}")
+        logger.exception(f"Error reading uploaded file: {str(e)}")
         return handle_file_upload_errors(f"Error reading file: {str(e)}")
