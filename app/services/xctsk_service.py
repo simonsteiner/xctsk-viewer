@@ -13,6 +13,14 @@ from pyxctsk import (
 from pyxctsk.distance import RouteRow
 from pyxctsk.xcontest import TaskNotFoundError, XContestClient, XContestError
 
+# Display label and table row class per turnpoint type.
+_TURNPOINT_DISPLAY: Dict[str, Tuple[str, str]] = {
+    "TAKEOFF": ("Takeoff", ""),
+    "SSS": ("SSS", "table-primary"),
+    "ESS": ("ESS", "table-primary"),
+    "GOAL": ("Goal", "table-danger"),
+}
+
 
 class XCTSKService:
     """Service for downloading and processing XCTSK files."""
@@ -100,9 +108,6 @@ class XCTSKService:
                 "metadata": self._extract_task_metadata(task, report),
             }
 
-            # print("Task info generated successfully:")
-            # print(task_info)
-
             # Generate QR code for the task
             qr_code_data = self.generate_qr_code_string(task)
             if qr_code_data:
@@ -140,9 +145,7 @@ class XCTSKService:
 
     def get_task_data_by_code(self, task_code: str) -> Optional[dict]:
         """Get processed task data as a dict for a given task code, or None if not found/invalid."""
-        success, message, processed_data, status_code = self.load_and_process_task(
-            task_code
-        )
+        success, _, processed_data, _ = self.load_and_process_task(task_code)
         if success and processed_data:
             return processed_data
         return None
@@ -255,20 +258,8 @@ class XCTSKService:
         if not task.turnpoints or not route:
             return turnpoints
 
-        goal_type = getattr(task.effective_goal, "type", None)
-        goal_type_value = (
-            goal_type.value
-            if goal_type and hasattr(goal_type, "value")
-            else str(goal_type)
-            if goal_type
-            else None
-        )
-
-        is_w_task = False
-        if hasattr(task, "task_type"):
-            # Accept both string and enum value
-            ttype = getattr(task.task_type, "value", task.task_type)
-            is_w_task = ttype == "w" or ttype == "W"
+        goal_type_value = self._goal_type_value(task)
+        is_w_task = self._is_w_task(task)
 
         for i, row in enumerate(route):
             # Get the corresponding task turnpoint
@@ -306,6 +297,31 @@ class XCTSKService:
 
         return turnpoints
 
+    @staticmethod
+    def _goal_type_value(task) -> Optional[str]:
+        """Return the task goal's type as a string (``"LINE"``, …), or None."""
+        goal_type = getattr(task.effective_goal, "type", None)
+        if not goal_type:
+            return None
+        return goal_type.value if hasattr(goal_type, "value") else str(goal_type)
+
+    @staticmethod
+    def _is_w_task(task) -> bool:
+        """Return whether the task is a W task, whether its type is a str or enum."""
+        if not hasattr(task, "task_type"):
+            return False
+        ttype = getattr(task.task_type, "value", task.task_type)
+        return ttype in ("w", "W")
+
+    @staticmethod
+    def _goal_line_display(tp, radius: float) -> Tuple[str, str]:
+        """Label a goal line by its length, twice the turnpoint's radius."""
+        try:
+            radius_val = float(getattr(tp, "radius", radius) or radius)
+        except (TypeError, ValueError):
+            radius_val = radius
+        return f"Goal Line ({int(radius_val * 2)}m)", "table-danger"
+
     def _determine_turnpoint_display_type(
         self,
         tp,
@@ -315,32 +331,20 @@ class XCTSKService:
         goal_type: Optional[str] = None,
     ) -> Tuple[str, str]:
         """Determine the display type and CSS class for a turnpoint."""
+        is_last = index == total_count - 1
+        is_goal_line = is_last and goal_type == "LINE"
+
         if tp and tp.type:
+            if is_goal_line:
+                return self._goal_line_display(tp, radius)
             tp_type_value = tp.type.value if hasattr(tp.type, "value") else str(tp.type)
-            # Special handling for Goal Line (goal_type is LINE)
-            if index == total_count - 1 and (goal_type == "LINE"):
-                try:
-                    radius_val = float(getattr(tp, "radius", radius) or radius)
-                except Exception:
-                    radius_val = radius
-                return f"Goal Line ({int(radius_val * 2)}m)", "table-danger"
-            if tp_type_value == "TAKEOFF":
-                return "Takeoff", ""
-            elif tp_type_value == "SSS":
-                return "SSS", "table-primary"
-            elif tp_type_value == "ESS":
-                return "ESS", "table-primary"
-            elif tp_type_value == "GOAL":
-                return "Goal", "table-danger"
-            else:
-                return tp_type_value, ""
+            return _TURNPOINT_DISPLAY.get(tp_type_value, (tp_type_value, ""))
 
         # Fallback to position-based determination
         if index == 0:
             return "Takeoff", ""
-        elif index == total_count - 1:
-            if goal_type == "LINE":
-                return f"Goal Line ({int(radius * 2)}m)", "table-danger"
+        if is_goal_line:
+            return self._goal_line_display(None, radius)
+        if is_last:
             return "Goal", "table-danger"
-        else:
-            return "Turnpoint", ""
+        return "Turnpoint", ""
