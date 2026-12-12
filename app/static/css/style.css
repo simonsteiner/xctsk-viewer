@@ -74,7 +74,8 @@ button.nav-link:hover,
 a.nav-link:not(.active):focus,
 a.nav-link:not(.active):hover {
     background-color: #e9ecef;
-    color: #0d6efd;
+    /* Bootstrap's darker primary: #0d6efd on #e9ecef is below 4.5:1. */
+    color: #0a58ca;
     border-color: #0d6efd;
     z-index: 2;
 }
