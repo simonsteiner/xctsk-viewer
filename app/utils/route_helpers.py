@@ -146,7 +146,7 @@ def process_xctsk_task(task_code, xctsk_service=None):
         )
 
     except Exception as e:
-        logger.error(f"Unexpected error loading task {task_code}: {str(e)}")
+        logger.exception(f"Unexpected error loading task {task_code}: {str(e)}")
         return False, render_task_viewer(
             task_code=task_code,
             error_message="An unexpected error occurred while loading the task.",
@@ -207,7 +207,7 @@ def process_uploaded_xctsk_file(file_content, filename, xctsk_service=None):
         )
 
     except Exception as e:
-        logger.error(f"Error processing uploaded file: {str(e)}")
+        logger.exception(f"Error processing uploaded file: {str(e)}")
         flash(f"Error processing file: {str(e)}", "danger")
         return False, render_task_viewer(show_upload=True)
 

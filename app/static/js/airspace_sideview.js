@@ -57,7 +57,7 @@ function addAirspaceSideView(map, overlay) {
                 return r.json();
             })
             .then(function (data) {
-                if (!data.elevation || !data.elevation.length) throw new Error('No elevation data');
+                if (!data.elevation?.length) throw new Error('No elevation data');
                 return data.elevation[0];
             });
     }
@@ -93,12 +93,12 @@ function addAirspaceSideView(map, overlay) {
         fetchGroundElevation(latlng.lat, latlng.lng)
             .then(function (ground) {
                 // Ignore stale responses if the user clicked elsewhere meanwhile
-                if (!sideViewMode || !sideViewMarker || !sideViewMarker.getLatLng().equals(latlng)) return;
+                if (!sideViewMode || !sideViewMarker?.getLatLng().equals(latlng)) return;
                 renderSideView(latlng, ground, hits, '');
             })
             .catch(function (err) {
                 console.warn('Ground elevation lookup failed:', err);
-                if (!sideViewMode || !sideViewMarker || !sideViewMarker.getLatLng().equals(latlng)) return;
+                if (!sideViewMode || !sideViewMarker?.getLatLng().equals(latlng)) return;
                 renderSideView(latlng, null, hits,
                     'Ground elevation unavailable: AGL bounds shown relative to sea level.');
             });

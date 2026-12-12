@@ -88,7 +88,8 @@ def test_fetch_comp_ch_uses_channel_and_data(monkeypatch, comp_ch_data):
     monkeypatch.setattr(xc, "_get_json", fake_get_json)
     raw_airspaces, label = xc.fetch_comp_ch()
     assert len(raw_airspaces) == 3
-    assert "COMP CH" in label and comp_name in label
+    assert "COMP CH" in label
+    assert comp_name in label
 
 
 def test_fetch_comp_ch_raises_when_channel_empty(monkeypatch):

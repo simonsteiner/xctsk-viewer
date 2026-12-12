@@ -5,8 +5,8 @@
 // and the xcontest API), so escape everything before building markup.
 function escapeHtml(value) {
     return String(value == null ? '' : value)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 // Only allow simple hex colours in style attributes; fall back to grey.
 function safeColor(value) {
@@ -28,7 +28,7 @@ function pointInRing(lng, lat, ring) {
 }
 
 function featureContainsPoint(feature, latlng) {
-    if (!feature.geometry || feature.geometry.type !== 'Polygon') return false;
+    if (feature.geometry?.type !== 'Polygon') return false;
     var rings = feature.geometry.coordinates;
     if (!rings.length || !pointInRing(latlng.lng, latlng.lat, rings[0])) return false;
     // Point must not fall into a hole
@@ -40,7 +40,7 @@ function featureContainsPoint(feature, latlng) {
 
 // Every airspace in the GeoJSON collection that contains the point.
 function findAirspacesAtPoint(airspaceData, latlng) {
-    if (!airspaceData || !airspaceData.features) return [];
+    if (!airspaceData?.features) return [];
     return airspaceData.features.filter(function (f) { return featureContainsPoint(f, latlng); });
 }
 

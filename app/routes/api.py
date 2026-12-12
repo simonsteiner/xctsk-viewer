@@ -57,7 +57,7 @@ def get_cached_task_data(task_code: str) -> tuple[dict | None, Response | None]:
                 # Cache it for future requests
                 cache.set(cache_key, task_data)
         except Exception as e:
-            logger.error(f"Error fetching task data: {str(e)}")
+            logger.exception(f"Error fetching task data: {str(e)}")
             return None, error_response(
                 f"Error fetching task data: {str(e)}", stacktrace=traceback.format_exc()
             )
@@ -88,7 +88,7 @@ def api_task_data(task_code):
     return jsonify(task_data)
 
 
-@api_bp.route("/api/qrcode_image/qrcode_<task_code>.png")
+@api_bp.route("/api/qrcode_image/qrcode_<task_code>.png", methods=["GET"])
 def qrcode_image(task_code: str) -> Response:
     """API endpoint to generate and return a PNG QR code image for the given XCTSK task.
 

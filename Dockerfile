@@ -13,10 +13,19 @@ WORKDIR /app
 
 # Install dependencies first (better layer caching), excluding dev tools
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --no-dev
+# Not --no-build: pyxctsk needs simplekml, which ships only an sdist.
+# --frozen still installs every package, that sdist included, at its locked hash.
+RUN uv sync --frozen --no-install-project --no-dev # NOSONAR
 
-# Copy application code
-COPY . .
+# Copy only what gunicorn serves, so nothing else in the build context
+# (local env files, data dumps) ends up in the image.
+COPY app ./app
+COPY wsgi.py ./
+
+# Serve as an unprivileged user. It needs a home for gunicorn's control
+# socket; airspace uploads go to the system temp dir.
+RUN useradd --system --create-home app
+USER app
 
 EXPOSE 8080
 
