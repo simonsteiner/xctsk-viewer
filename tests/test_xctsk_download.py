@@ -110,3 +110,26 @@ def test_json_api_serves_the_distance_report(client, task_service):
     assert round(distances["task_distance_m"] / 1000, 1) == 53.1
     assert round(distances["center_distance_m"] / 1000, 1) == 58.0
     assert [row["name"] for row in distances["route"]] == ["TO", "SSS", "TP1", "GOAL"]
+
+
+def test_task_page_escapes_markup_in_the_task_code(client, task_service):
+    code = "<img src=x onerror=alert(1)>"
+    task_service.answers[code] = TaskNotFoundError(code)
+
+    html = client.get("/xctsk/view", query_string={"taskCode": code}).get_data(
+        as_text=True
+    )
+
+    assert "<img src=x" not in html
+    assert "<strong>&lt;img src=x onerror=alert(1)&gt;</strong>' not found" in html
+
+
+def test_task_page_escapes_markup_in_the_service_answer(client, task_service):
+    task_service.answers["demo"] = XContestError(
+        "failed", 502, "<script>alert(2)</script>"
+    )
+
+    html = client.get("/xctsk/view/demo").get_data(as_text=True)
+
+    assert "<script>alert(2)</script>" not in html
+    assert "Download failed with status 502: &lt;script&gt;alert(2)" in html

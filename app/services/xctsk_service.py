@@ -4,6 +4,7 @@ import base64
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
+from markupsafe import Markup
 from pyxctsk import (
     DistanceReport,
     generate_task_geojson,
@@ -37,7 +38,12 @@ class XCTSKService:
         except TaskNotFoundError:
             return (
                 False,
-                f"Task '<strong>{task_code}</strong>' not found. Please check the task code spelling and try again.",
+                # Markup keeps the <strong> and escapes the code: the page
+                # autoescapes every other message.
+                Markup(
+                    "Task '<strong>{}</strong>' not found. "
+                    "Please check the task code spelling and try again."
+                ).format(task_code),
                 None,
                 404,
             )
