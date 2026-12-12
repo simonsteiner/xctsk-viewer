@@ -58,3 +58,12 @@ def test_bundled_dataset_classes_match_openair_0_1_names():
         "Prohibited": 162,
         "Restricted": 22,
     }
+
+
+def test_missing_upload_path_falls_back_to_default(tmp_path):
+    # An upload's temp file can be gone by the next load: reload the default
+    service = AirspaceService()
+    airspaces, geojson = service.load_airspace_data(str(tmp_path / "gone.txt"))
+    assert len(airspaces) > 2
+    assert len(geojson["features"]) == len(airspaces)
+    assert service.get_current_filename() == "Switzerland.txt"

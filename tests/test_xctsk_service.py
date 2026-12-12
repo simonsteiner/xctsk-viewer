@@ -1,6 +1,10 @@
 """Tests for XCTSKService.process_task_data (the pyxctsk integration)."""
 
 import json
+from types import SimpleNamespace
+
+import pytest
+from pyxctsk import GoalType, TaskType, TurnpointType
 
 from app.services.xctsk_service import XCTSKService
 
@@ -66,3 +70,65 @@ def test_page_distances_are_the_report_unrounded():
     assert goal["cumulative_distance_optimized"] == last_row["cumulative_m"] / 1000
     assert goal["cumulative_distance_center"] == last_row["cumulative_center_m"] / 1000
     assert goal["radius"] == last_row["radius_m"] == 200
+
+
+_svc = XCTSKService()
+
+
+def _tp(tp_type, radius=1000):
+    return SimpleNamespace(type=tp_type, radius=radius)
+
+
+@pytest.mark.parametrize(
+    ("tp", "index", "goal_type", "expected"),
+    [
+        (_tp(TurnpointType.TAKEOFF), 0, None, ("Takeoff", "")),
+        (_tp(TurnpointType.SSS), 1, None, ("SSS", "table-primary")),
+        (_tp(TurnpointType.ESS), 3, None, ("ESS", "table-primary")),
+        (_tp("FOO"), 2, None, ("FOO", "")),  # unknown types pass through
+        (_tp(TurnpointType.NONE), 2, None, ("Turnpoint", "")),
+        (
+            _tp(TurnpointType.ESS, radius=150),
+            4,
+            "LINE",
+            ("Goal Line (300m)", "table-danger"),
+        ),
+        (None, 0, None, ("Takeoff", "")),
+        (None, 2, "LINE", ("Turnpoint", "")),
+        (None, 4, None, ("Goal", "table-danger")),
+        (None, 4, "CYLINDER", ("Goal", "table-danger")),
+        (None, 4, "LINE", ("Goal Line (400m)", "table-danger")),
+    ],
+)
+def test_turnpoint_display_type(tp, index, goal_type, expected):
+    """Typed turnpoints map by type; untyped ones fall back to their position."""
+    assert (
+        _svc._determine_turnpoint_display_type(tp, index, 5, 200, goal_type) == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("task", "expected"),
+    [
+        (SimpleNamespace(task_type=TaskType.WAYPOINTS), True),
+        (SimpleNamespace(task_type="w"), True),
+        (SimpleNamespace(task_type=TaskType.CLASSIC), False),
+        (SimpleNamespace(), False),
+    ],
+)
+def test_is_w_task(task, expected):
+    assert XCTSKService._is_w_task(task) is expected
+
+
+@pytest.mark.parametrize(
+    ("goal", "expected"),
+    [
+        (None, None),
+        (SimpleNamespace(type=None), None),
+        (SimpleNamespace(type=GoalType.LINE), "LINE"),
+        (SimpleNamespace(type="CYLINDER"), "CYLINDER"),
+    ],
+)
+def test_goal_type_value(goal, expected):
+    task = SimpleNamespace(effective_goal=goal)
+    assert XCTSKService._goal_type_value(task) == expected
