@@ -6,10 +6,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 from pyxctsk import (
-    calculate_task_distances,
+    DistanceReport,
     generate_task_geojson,
     parse_task,
 )
+from pyxctsk.distance import RouteRow
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -99,9 +100,10 @@ class XCTSKService:
             # Parse the task
             task = parse_task(task_data)
 
-            # Calculate distances - this returns all the turnpoint details we need.
-            # Kept as the plain dict: it is served as-is by the JSON API.
-            distances = calculate_task_distances(task).as_dict()
+            # Measure the task once. The JSON API serves the report's dict;
+            # the page reads the report's rows and totals, rounding them itself.
+            report = DistanceReport.from_task(task)
+            route = report.route()
 
             # Generate GeoJSON
             geojson = generate_task_geojson(task)
@@ -109,10 +111,10 @@ class XCTSKService:
             # Build task info using data from pyxctsk calculations
             task_info = {
                 "task": task,
-                "distances": distances,
+                "distances": report.as_dict(),
                 "geojson": geojson,
-                "turnpoints": self._format_turnpoints_for_display(task, distances),
-                "metadata": self._extract_task_metadata(task, distances),
+                "turnpoints": self._format_turnpoints_for_display(task, route),
+                "metadata": self._extract_task_metadata(task, report),
             }
 
             # print("Task info generated successfully:")
@@ -231,13 +233,14 @@ class XCTSKService:
         except Exception:
             return None
 
-    def _extract_task_metadata(self, task, distances: Dict) -> Dict[str, Any]:
-        """Extract task metadata from task object and distance calculations."""
+    def _extract_task_metadata(self, task, report: DistanceReport) -> Dict[str, Any]:
+        """Extract task metadata from task object and distance report."""
         # The goal as flown: an absent goal defaults to CYLINDER.
         goal = task.effective_goal
         return {
-            "task_distance_center": distances.get("center_distance_km", 0) * 1000,
-            "task_distance_optimized": distances.get("optimized_distance_km", 0) * 1000,
+            # Meters, unrounded: the template rounds them for display.
+            "task_distance_center": report.center_distance_m or 0.0,
+            "task_distance_optimized": report.task_distance_m,
             "earth_model": task.earth_model.value if task.earth_model else "Unknown",
             "task_type": task.task_type.value if task.task_type else "Unknown",
             "takeoff_open": self._format_utc_time(
@@ -262,11 +265,11 @@ class XCTSKService:
             "goal_type": (goal.type.value if goal and goal.type else "Unknown"),
         }
 
-    def _format_turnpoints_for_display(self, task, distances: Dict) -> List[Dict]:
-        """Format turnpoints for display using data from distance calculations."""
+    def _format_turnpoints_for_display(self, task, route: List[RouteRow]) -> List[Dict]:
+        """Format turnpoints for display using the distance report's route rows."""
         turnpoints: List[Dict[str, Any]] = []
 
-        if not task.turnpoints or not distances.get("turnpoints"):
+        if not task.turnpoints or not route:
             return turnpoints
 
         goal_type = getattr(task.effective_goal, "type", None)
@@ -284,21 +287,19 @@ class XCTSKService:
             ttype = getattr(task.task_type, "value", task.task_type)
             is_w_task = ttype == "w" or ttype == "W"
 
-        for i, tp_detail in enumerate(distances["turnpoints"]):
+        for i, row in enumerate(route):
             # Get the corresponding task turnpoint
             tp = task.turnpoints[i] if i < len(task.turnpoints) else None
 
             # For the last turnpoint, pass goal_type_value
-            this_goal_type = (
-                goal_type_value if i == len(distances["turnpoints"]) - 1 else None
-            )
+            this_goal_type = goal_type_value if i == len(route) - 1 else None
 
             # Determine display type and styling
             tp_type, table_class = self._determine_turnpoint_display_type(
                 tp,
                 i,
-                len(distances["turnpoints"]),
-                tp_detail.get("radius", 0),
+                len(route),
+                row.radius_m,
                 this_goal_type,
             )
 
@@ -308,13 +309,12 @@ class XCTSKService:
 
             turnpoint_info = {
                 "index": i + 1,
-                "name": tp_detail.get("name", ""),
+                "name": row.name,
                 "description": tp.waypoint.description if tp and tp.waypoint else "",
-                "radius": tp_detail.get("radius", 0),
-                "cumulative_distance_center": tp_detail.get("cumulative_center_km", 0),
-                "cumulative_distance_optimized": tp_detail.get(
-                    "cumulative_optimized_km", 0
-                ),
+                "radius": row.radius_m,
+                # Kilometers, unrounded: the template rounds them for display.
+                "cumulative_distance_center": row.cumulative_center_m / 1000,
+                "cumulative_distance_optimized": row.cumulative_m / 1000,
                 "type": tp_type,
                 "table_class": table_class,
             }
