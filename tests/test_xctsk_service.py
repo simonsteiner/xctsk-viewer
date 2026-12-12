@@ -32,9 +32,9 @@ def test_process_task_without_goal_defaults_to_cylinder():
 
     assert ok, message
     assert info is not None
-    # The distances stay a plain dict: the JSON API serves them as-is.
+    # The distances are the report's dict: the JSON API serves them as-is.
     assert isinstance(info["distances"], dict)
-    assert info["distances"]["optimized_distance_km"] > 0
+    assert info["distances"]["task_distance_m"] > 0
     assert info["metadata"]["goal_type"] == "CYLINDER"
     assert info["turnpoints"][-1]["type"] == "Goal"
     assert info["qr_code"].startswith("XCTSK:")
@@ -51,3 +51,18 @@ def test_process_task_with_goal_line():
     assert info["metadata"]["goal_type"] == "LINE"
     assert info["metadata"]["goal_deadline"] == "17:00 (UTC)"
     assert info["turnpoints"][-1]["type"] == "Goal Line (400m)"
+
+
+def test_page_distances_are_the_report_unrounded():
+    """The page's totals are meters and its rows kilometers, both unrounded."""
+    ok, message, info = XCTSKService().process_task_data(_task_json(goal=None))
+
+    assert ok, message
+    assert info is not None
+    report, meta = info["distances"], info["metadata"]
+    assert meta["task_distance_optimized"] == report["task_distance_m"]
+    assert meta["task_distance_center"] == report["center_distance_m"]
+    last_row, goal = report["route"][-1], info["turnpoints"][-1]
+    assert goal["cumulative_distance_optimized"] == last_row["cumulative_m"] / 1000
+    assert goal["cumulative_distance_center"] == last_row["cumulative_center_m"] / 1000
+    assert goal["radius"] == last_row["radius_m"] == 200

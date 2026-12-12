@@ -18,8 +18,7 @@
     {% elif task_code %}
     <div class="alert alert-danger" role="alert">
         <h4 class="alert-heading">Task not found!</h4>
-        <p>{% if error_message %}{{ error_message|replace('"' + task_code + '"', '"<strong>' + task_code +
-                '</strong>"')|safe }}{% else %}The task "{{ task_code }}" could not be found.{% endif %}</p>
+        <p>{% if error_message %}{{ error_message }}{% else %}The task "{{ task_code }}" could not be found.{% endif %}</p>
         <hr>
         <p class="mb-0">
             <a href="{{ url_for('main.show_task_view') }}"

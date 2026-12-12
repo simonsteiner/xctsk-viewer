@@ -4,36 +4,22 @@ import base64
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
-import requests
+from markupsafe import Markup
 from pyxctsk import (
-    calculate_task_distances,
+    DistanceReport,
     generate_task_geojson,
     parse_task,
 )
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from pyxctsk.distance import RouteRow
+from pyxctsk.xcontest import TaskNotFoundError, XContestClient, XContestError
 
 
 class XCTSKService:
     """Service for downloading and processing XCTSK files."""
 
-    BASE_URL = "https://tools.xcontest.org"
-
     def __init__(self, timeout: int = 30, retry_count: int = 3):
-        """Initialize the service with HTTP session configuration."""
-        self.timeout = timeout
-        self.session = requests.Session()
-
-        # Configure retry strategy
-        retry_strategy = Retry(
-            total=retry_count,
-            status_forcelist=[429, 500, 502, 503, 504],
-            allowed_methods=["HEAD", "GET", "POST"],
-            backoff_factor=1,
-        )
-        adapter = HTTPAdapter(max_retries=retry_strategy)
-        self.session.mount("http://", adapter)
-        self.session.mount("https://", adapter)
+        """Initialize the service with a client for XContest's task service."""
+        self.client = XContestClient(timeout=timeout, retries=retry_count)
 
     def download_task_data(
         self, task_code: str, version: int = 1
@@ -47,44 +33,42 @@ class XCTSKService:
         Returns:
             Tuple of (success, message, task_data_string, status_code)
         """
-        endpoint = (
-            f"/api/xctsk/load/{task_code}"
-            if version == 1
-            else f"/api/xctsk/loadV2/{task_code}"
-        )
-
         try:
-            response = self.session.get(
-                f"{self.BASE_URL}{endpoint}", timeout=self.timeout
+            downloaded = self.client.download_task(task_code, qr_format=version != 1)
+        except TaskNotFoundError:
+            return (
+                False,
+                # Markup keeps the <strong> and escapes the code: the page
+                # autoescapes every other message.
+                Markup(
+                    "Task '<strong>{}</strong>' not found. "
+                    "Please check the task code spelling and try again."
+                ).format(task_code),
+                None,
+                404,
+            )
+        except XContestError as e:
+            if e.status_code is None:
+                return (
+                    False,
+                    f"Network error downloading task {task_code}: {e}",
+                    None,
+                    None,
+                )
+            return (
+                False,
+                f"Download failed with status {e.status_code}: {e.body}",
+                None,
+                e.status_code,
             )
 
-            if response.status_code == 200:
-                # Return the raw text content, not parsed JSON
-                # because parse_task expects a JSON string
-                task_data_text = response.text
-                return (
-                    True,
-                    f"Successfully downloaded task {task_code}",
-                    task_data_text,
-                    200,
-                )
-            elif response.status_code == 404:
-                return (
-                    False,
-                    f"Task '<strong>{task_code}</strong>' not found. Please check the task code spelling and try again.",
-                    None,
-                    404,
-                )
-            else:
-                return (
-                    False,
-                    f"Download failed with status {response.status_code}: {response.text}",
-                    None,
-                    response.status_code,
-                )
-
-        except requests.RequestException as e:
-            return False, f"Network error downloading task {task_code}: {e}", None, None
+        # The raw text, not parsed JSON: parse_task expects a JSON string.
+        return (
+            True,
+            f"Successfully downloaded task {task_code}",
+            downloaded.payload,
+            200,
+        )
 
     def process_task_data(self, task_data: str) -> Tuple[bool, str, Optional[Dict]]:
         """Process XCTSK task data using pyxctsk functions.
@@ -99,9 +83,10 @@ class XCTSKService:
             # Parse the task
             task = parse_task(task_data)
 
-            # Calculate distances - this returns all the turnpoint details we need.
-            # Kept as the plain dict: it is served as-is by the JSON API.
-            distances = calculate_task_distances(task).as_dict()
+            # Measure the task once. The JSON API serves the report's dict;
+            # the page reads the report's rows and totals, rounding them itself.
+            report = DistanceReport.from_task(task)
+            route = report.route()
 
             # Generate GeoJSON
             geojson = generate_task_geojson(task)
@@ -109,10 +94,10 @@ class XCTSKService:
             # Build task info using data from pyxctsk calculations
             task_info = {
                 "task": task,
-                "distances": distances,
+                "distances": report.as_dict(),
                 "geojson": geojson,
-                "turnpoints": self._format_turnpoints_for_display(task, distances),
-                "metadata": self._extract_task_metadata(task, distances),
+                "turnpoints": self._format_turnpoints_for_display(task, route),
+                "metadata": self._extract_task_metadata(task, report),
             }
 
             # print("Task info generated successfully:")
@@ -231,13 +216,14 @@ class XCTSKService:
         except Exception:
             return None
 
-    def _extract_task_metadata(self, task, distances: Dict) -> Dict[str, Any]:
-        """Extract task metadata from task object and distance calculations."""
+    def _extract_task_metadata(self, task, report: DistanceReport) -> Dict[str, Any]:
+        """Extract task metadata from task object and distance report."""
         # The goal as flown: an absent goal defaults to CYLINDER.
         goal = task.effective_goal
         return {
-            "task_distance_center": distances.get("center_distance_km", 0) * 1000,
-            "task_distance_optimized": distances.get("optimized_distance_km", 0) * 1000,
+            # Meters, unrounded: the template rounds them for display.
+            "task_distance_center": report.center_distance_m or 0.0,
+            "task_distance_optimized": report.task_distance_m,
             "earth_model": task.earth_model.value if task.earth_model else "Unknown",
             "task_type": task.task_type.value if task.task_type else "Unknown",
             "takeoff_open": self._format_utc_time(
@@ -262,11 +248,11 @@ class XCTSKService:
             "goal_type": (goal.type.value if goal and goal.type else "Unknown"),
         }
 
-    def _format_turnpoints_for_display(self, task, distances: Dict) -> List[Dict]:
-        """Format turnpoints for display using data from distance calculations."""
+    def _format_turnpoints_for_display(self, task, route: List[RouteRow]) -> List[Dict]:
+        """Format turnpoints for display using the distance report's route rows."""
         turnpoints: List[Dict[str, Any]] = []
 
-        if not task.turnpoints or not distances.get("turnpoints"):
+        if not task.turnpoints or not route:
             return turnpoints
 
         goal_type = getattr(task.effective_goal, "type", None)
@@ -284,21 +270,19 @@ class XCTSKService:
             ttype = getattr(task.task_type, "value", task.task_type)
             is_w_task = ttype == "w" or ttype == "W"
 
-        for i, tp_detail in enumerate(distances["turnpoints"]):
+        for i, row in enumerate(route):
             # Get the corresponding task turnpoint
             tp = task.turnpoints[i] if i < len(task.turnpoints) else None
 
             # For the last turnpoint, pass goal_type_value
-            this_goal_type = (
-                goal_type_value if i == len(distances["turnpoints"]) - 1 else None
-            )
+            this_goal_type = goal_type_value if i == len(route) - 1 else None
 
             # Determine display type and styling
             tp_type, table_class = self._determine_turnpoint_display_type(
                 tp,
                 i,
-                len(distances["turnpoints"]),
-                tp_detail.get("radius", 0),
+                len(route),
+                row.radius_m,
                 this_goal_type,
             )
 
@@ -308,13 +292,12 @@ class XCTSKService:
 
             turnpoint_info = {
                 "index": i + 1,
-                "name": tp_detail.get("name", ""),
+                "name": row.name,
                 "description": tp.waypoint.description if tp and tp.waypoint else "",
-                "radius": tp_detail.get("radius", 0),
-                "cumulative_distance_center": tp_detail.get("cumulative_center_km", 0),
-                "cumulative_distance_optimized": tp_detail.get(
-                    "cumulative_optimized_km", 0
-                ),
+                "radius": row.radius_m,
+                # Kilometers, unrounded: the template rounds them for display.
+                "cumulative_distance_center": row.cumulative_center_m / 1000,
+                "cumulative_distance_optimized": row.cumulative_m / 1000,
                 "type": tp_type,
                 "table_class": table_class,
             }
