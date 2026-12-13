@@ -5,7 +5,7 @@ public ``/api/v6`` API (used by the map itself) serves the same airspace data
 as JSON without authentication. This module resolves the "COMP CH" channel to
 its current file(s) and adapts the JSON into the airspace-dict shape openair-rs-py
 returns (``openair.types.Airspace``), consumed by
-:func:`app.model.openair_types.convert_raw_airspace`, so the data flows through
+:func:`openair.model.convert_raw_airspace`, so the data flows through
 the same pipeline as an uploaded OpenAir file. xcontest's ``airclass`` is the
 OpenAir ``AC`` token, which is what openair-rs-py returns as ``class``.
 """

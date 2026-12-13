@@ -56,8 +56,8 @@ def test_adapt_airspace_without_name_or_class():
 
 
 def test_adapted_airspaces_get_the_same_colours_as_parsed_ones(comp_ch_data):
-    from app.model.openair_types import convert_raw_airspace
-    from app.utils.geojson_converter import convert_airspace_to_geojson
+    from openair.geojson import convert_airspace_to_geojson
+    from openair.model import convert_raw_airspace
 
     airspaces = [
         convert_raw_airspace(xc._adapt_airspace(a)) for a in comp_ch_data["airspaces"]

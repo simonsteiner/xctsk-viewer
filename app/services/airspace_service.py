@@ -3,10 +3,10 @@
 import os
 
 from openair import parse_file
+from openair.geojson import convert_airspace_to_geojson
+from openair.model import convert_raw_airspace
 
-from app.model.openair_types import convert_raw_airspace
 from app.utils.file_utils import get_default_airspace_path
-from app.utils.geojson_converter import convert_airspace_to_geojson
 
 
 class AirspaceService:
@@ -53,7 +53,7 @@ class AirspaceService:
             self._current_filename = filepath
 
             # Convert to GeoJSON for web display
-            geojson = convert_airspace_to_geojson(airspaces, verbose=self.verbose)
+            geojson = convert_airspace_to_geojson(airspaces)
             self._cached_geojson = geojson
 
             if self.verbose:
@@ -90,9 +90,7 @@ class AirspaceService:
             ]
 
             # Convert to GeoJSON for web display
-            self._cached_geojson = convert_airspace_to_geojson(
-                self._cached_airspaces, verbose=self.verbose
-            )
+            self._cached_geojson = convert_airspace_to_geojson(self._cached_airspaces)
 
             # Set current filename to the original filename for display
             self._current_filename = original_filename
@@ -132,9 +130,7 @@ class AirspaceService:
             self._cached_airspaces = [
                 convert_raw_airspace(raw_data) for raw_data in raw_airspaces
             ]
-            self._cached_geojson = convert_airspace_to_geojson(
-                self._cached_airspaces, verbose=self.verbose
-            )
+            self._cached_geojson = convert_airspace_to_geojson(self._cached_airspaces)
             self._current_filename = source_name
 
             if self.verbose:
