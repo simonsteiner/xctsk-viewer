@@ -1,6 +1,6 @@
 # XCTSK Viewer
 
-A Flask app that shows paragliding competition tasks (XCTSK files) as turnpoint tables, distances, a QR code and a Leaflet map, with an optional OpenAir airspace overlay. Server-rendered Jinja2 pages call blueprints in `app/routes/`, which delegate to `app/services/` for the two pipelines: tasks (fetched from `tools.xcontest.org` or uploaded, processed by the `pyxctsk` package) and airspace (OpenAir files or the xcontest COMP CH layer, converted to GeoJSON). The map JS in `app/static/js/` gets the task GeoJSON from `app/templates/task_viewer.html` and the airspace overlay from `/api/airspaces*`.
+A Flask app that shows paragliding competition tasks (XCTSK files) as turnpoint tables, distances, a QR code and a Leaflet map, with an optional OpenAir airspace overlay. Server-rendered Jinja2 pages call blueprints in `app/routes/`, which delegate to `app/services/` for the two pipelines: tasks (fetched from `tools.xcontest.org` or uploaded, processed by the `pyxctsk` package) and airspace (OpenAir files or the xcontest COMP CH layer, converted to GeoJSON by the `openair-rs-py` package). The map JS in `app/static/js/` gets the task GeoJSON from `app/templates/task_viewer.html` and the airspace overlay from `/api/airspaces*`.
 Domain terms are in `GLOSSARY.md`; decisions and their trade-offs go in `docs/adr/` (none yet).
 
 ## Commands
@@ -43,9 +43,11 @@ Hooks: Ruff, mypy, rumdl, cspell, the per-file token budget (`check-file-tokens.
 
 ### Airspace
 
-- **Every airspace source converges on one pipeline.** Raw `openair.types.Airspace` dicts → `convert_raw_airspace` (`app/model/openair_types.py`) → `convert_airspace_to_geojson` (`app/utils/geojson_converter.py`). A new source adapts its data to the raw dict shape, as `app/services/xcontest_airspace.py` does.
-- **Class names come only from `display_class()`** in `app/model/openair_types.py`. It maps raw OpenAir `AC`/`AY` tokens (`"R"`, `"Q"`, `"UNC"` + `AY R`, …) to the names colours, legend and stats are keyed by (`"Restricted"`, `"Danger"`, …); unmapped tokens pass through.
-- **Airspace colours live only in `app/utils/airspace_colors.py`.** They reach the browser as each GeoJSON feature's `color` property; don't hard-code class colours in JS or CSS.
+- **openair-rs-py owns the airspace format.** Parsing (`openair`), the typed model and class mapping (`openair.model`), the GeoJSON export (`openair.geojson`) and the colour palette (`openair.colors`) come from it; never re-implement them here. If it is wrong or missing something, fix it there.
+- **Every airspace source converges on one pipeline.** Raw `openair.types.Airspace` dicts → `openair.model.convert_raw_airspace` → `openair.geojson.convert_airspace_to_geojson`, called from `app/services/airspace_service.py`. A new source adapts its data to the raw dict shape, as `app/services/xcontest_airspace.py` does.
+- **Class names come only from `openair.model.display_class()`.** It maps raw OpenAir `AC`/`AY` tokens (`"R"`, `"Q"`, `"UNC"` + `AY R`, …) to the names colours, legend and stats are keyed by (`"Restricted"`, `"Danger"`, …); unmapped tokens pass through.
+- **Airspace colours come only from `openair.colors`.** They reach the browser as each GeoJSON feature's `color` property; don't hard-code class colours in JS or CSS.
+- **Skipped airspaces are logged, not printed.** The export logs a warning on the `openair.geojson` logger for each airspace it skips; the root logging config shows it.
 
 ### Frontend
 
