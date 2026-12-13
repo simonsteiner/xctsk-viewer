@@ -12,7 +12,8 @@ function addAirspaceOverlay(map) {
     // Style airspace features from the colour supplied in their properties
     function airspaceStyle(feature) {
         var color = feature.properties?.color || '#999999';
-        var isLine = feature.geometry?.type === 'LineString';
+        var type = feature.geometry?.type;
+        var isLine = type === 'LineString' || type === 'MultiLineString';
         return {
             color: color,
             weight: isLine ? 3 : defaultWeight,

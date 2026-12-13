@@ -27,9 +27,8 @@ function pointInRing(lng, lat, ring) {
     return inside;
 }
 
-function featureContainsPoint(feature, latlng) {
-    if (feature.geometry?.type !== 'Polygon') return false;
-    var rings = feature.geometry.coordinates;
+// One GeoJSON polygon (outer ring, then holes) contains the point
+function polygonContainsPoint(rings, latlng) {
     if (!rings.length || !pointInRing(latlng.lng, latlng.lat, rings[0])) return false;
     // Point must not fall into a hole
     for (var i = 1; i < rings.length; i++) {
@@ -38,7 +37,16 @@ function featureContainsPoint(feature, latlng) {
     return true;
 }
 
-// Every airspace in the GeoJSON collection that contains the point.
+// A shape across 180 degrees comes as a MultiPolygon, one part on each side
+function featureContainsPoint(feature, latlng) {
+    var geometry = feature.geometry;
+    if (geometry?.type === 'Polygon') return polygonContainsPoint(geometry.coordinates, latlng);
+    if (geometry?.type === 'MultiPolygon') {
+        return geometry.coordinates.some(function (rings) { return polygonContainsPoint(rings, latlng); });
+    }
+    return false;
+}
+
 function findAirspacesAtPoint(airspaceData, latlng) {
     if (!airspaceData?.features) return [];
     return airspaceData.features.filter(function (f) { return featureContainsPoint(f, latlng); });
